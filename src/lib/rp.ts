@@ -4,6 +4,7 @@ import type { Snap } from "./timeline";
 import { repairStories } from "./repair";
 import type { ReplyVisual, VisualSettings } from "./context-visuals";
 import type { ParallelWorldState } from "./parallel-world";
+import type { FamiliarityEntry } from "./familiarity";
 export type Msg = {
   id: string;
   role: "user" | "gm";
@@ -64,6 +65,7 @@ export type Story = {
   // living world: what others are doing off-screen + canon events approaching on the timeline
   world?: { offscreen: string[]; upcoming: string[]; arc?: string | undefined; intel?: string[] | undefined };
   parallelWorld?: ParallelWorldState; // Omniscient Parallel World Engine state (storylines, synchronized clock, knowledge boundaries, event ledger)
+  familiarity?: FamiliarityEntry[]; // Permanent witness & familiarity ledger: what was shown and who already saw it
   setup?: StorySetup; // everything the player chose before the story began
   seeds?: LoreSeed[]; // Chekhov's vault: planted details + their hidden truths
   // set when this story is a branch: which story/message it split from

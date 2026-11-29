@@ -7,6 +7,7 @@ import { buildContext, gmText, playerName, recentTranscript, storyState } from "
 import { branchFrom, rewindTo, withSnap } from "@/lib/timeline";
 import { updateLedger } from "@/lib/rp.functions";
 import { mergeParallelWorld, type ParallelWorldPatch } from "@/lib/parallel-world";
+import { mergeFamiliarity, type FamiliarityPatch } from "@/lib/familiarity";
 import { mergeSeeds, type SeedResult } from "@/lib/lore";
 import { friendlyError, isRetryable } from "@/lib/repair";
 import { findPictures } from "@/lib/pictures.functions";
@@ -93,6 +94,7 @@ type LedgerResult = {
   world?: { offscreen?: unknown[]; upcoming?: unknown[]; arc?: unknown; intel?: unknown[] };
   seeds?: SeedResult;
   parallelWorld?: ParallelWorldPatch;
+  familiarity?: FamiliarityPatch[];
   visuals?: unknown;
 };
 
@@ -206,6 +208,7 @@ function StoryPage() {
         },
         seeds: mergeSeeds(cur.seeds ?? [], r.seeds, { chapter: cur.chapters.length + 1, messages: s.messages.length, player: playerName(cur) }),
         parallelWorld: mergeParallelWorld(cur.parallelWorld, r.parallelWorld, cur.messages.filter((m) => m.role === "gm").length),
+        familiarity: mergeFamiliarity(cur.familiarity, r.familiarity, cur.messages.filter((m) => m.role === "gm").length),
       };
 
       // Visual identity ledger: register new characters, track appearance changes (keeping the old look).

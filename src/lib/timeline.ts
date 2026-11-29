@@ -2,6 +2,7 @@
 import type { Fact, Hud, Story } from "./rp";
 import type { LoreSeed } from "./lore";
 import type { ParallelWorldState } from "./parallel-world";
+import type { FamiliarityEntry } from "./familiarity";
 
 /** Everything the story "knows" right after one Game Master reply was absorbed into memory. */
 export type Snap = {
@@ -13,6 +14,7 @@ export type Snap = {
   world?: { offscreen: string[]; upcoming: string[]; arc?: string | undefined; intel?: string[] | undefined } | undefined;
   seeds?: LoreSeed[] | undefined;
   parallelWorld?: ParallelWorldState | undefined;
+  familiarity?: FamiliarityEntry[] | undefined;
 };
 
 /** Only the newest replies keep a full snapshot, so device storage doesn't fill up. */
@@ -28,6 +30,7 @@ export function snapOf(s: Story): Snap {
     world: s.world,
     seeds: s.seeds,
     parallelWorld: s.parallelWorld,
+    familiarity: s.familiarity,
   };
 }
 
@@ -74,6 +77,7 @@ export function rewindTo(s: Story, keep: number): Story {
       ...(snap.world ? { world: snap.world } : {}),
       seeds: snap.seeds ?? [],
       ...(snap.parallelWorld ? { parallelWorld: snap.parallelWorld } : {}),
+      ...(snap.familiarity ? { familiarity: snap.familiarity } : {}),
     };
   }
   // No snapshot (very old reply): drop what clearly happened later, keep the rest.

@@ -2,6 +2,7 @@
 import type { Story } from "./rp";
 import { repairVisuals } from "./context-visuals";
 import { repairParallelWorld } from "./parallel-world";
+import { repairFamiliarity } from "./familiarity";
 
 const HUD = { location: "—", time: "—", chapter: "Chapter 1", condition: "—", nearby: [] as string[], threads: [] as string[] };
 const str = (v: unknown, d = "") => (typeof v === "string" ? v : d);
@@ -51,6 +52,11 @@ export function repairStory(raw: unknown): Story | null {
     const pw = repairParallelWorld(s["parallelWorld"]);
     if (pw) story.parallelWorld = pw;
     else delete story.parallelWorld;
+  }
+  if (s["familiarity"] !== undefined) {
+    const fam = repairFamiliarity(s["familiarity"]);
+    if (fam) story.familiarity = fam;
+    else delete story.familiarity;
   }
   return story;
 }

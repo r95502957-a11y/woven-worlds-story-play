@@ -2,6 +2,7 @@ import type { Story } from "./rp";
 import { RECENT_WINDOW, setupLines } from "./rp";
 import { auditForGm, vaultForGm } from "./lore";
 import { parallelWorldForGm } from "./parallel-world";
+import { familiarityForGm } from "./familiarity";
 
 /** What the Game Master receives for one message; OOC player messages are wrapped in (( )). */
 export function gmText(m: { role: "user" | "gm"; text: string; ooc?: boolean }) {
@@ -102,6 +103,7 @@ export function storyState(s: Story) {
   const setup = setupLines(s.setup).map((x) => `- ${x}`).join("\n");
   const latestUser = [...s.messages].reverse().find((m) => m.role === "user" && !m.ooc)?.text ?? "";
   const parallelBlock = parallelWorldForGm(s.parallelWorld, player, s.hud.location, s.hud.nearby, latestUser, s.hud.threads.length);
+  const familiarityBlock = familiarityForGm(s.familiarity, s.hud.nearby, latestUser);
   return `=== STORY SETUP ===
 Fandom/world: ${s.fandom}
 Player character: ${s.character} (${player})
@@ -144,7 +146,9 @@ Location: ${s.hud.location} | Time: ${s.hud.time} | ${s.hud.chapter} | Condition
 Nearby: ${s.hud.nearby.join(", ") || "—"}
 Active threads: ${s.hud.threads.join("; ") || "—"}
 
-${parallelBlock}`;
+${parallelBlock}
+
+${familiarityBlock}`;
 }
 
 export const CONTENT_RULES = `CONTENT — UNRESTRICTED MATURE FICTION
