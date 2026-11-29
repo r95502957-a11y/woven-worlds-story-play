@@ -28,3 +28,12 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- Stories persist in browser localStorage (src/lib/rp.ts); GM replies stream via /api/gm and a separate continuity pass (src/lib/rp.functions.ts) updates facts/HUD/chapters — keeps narration fast while memory stays structured.
+- All AI text calls go through src/lib/gemini.server.ts (user's own Gemini connector, model fallback list on rate limits), not the Lovable AI gateway — the user wants to run on their own key instead of workspace credits.
+- Planted story details and their hidden truths live in Story.seeds, merged by pure helpers in src/lib/lore.ts and fed back to the GM every turn — seeds never vanish or regress, so payoffs can land hundreds of chapters later.
+- Rewind/branch restore memory from per-reply snapshots (Msg.after, newest few only) via pure helpers in src/lib/timeline.ts; regenerate also rewinds — so undone replies never leave facts, lore or chapters behind.
+- Self-repair: auto-retry, cut-off continuation, save repair/backup, clear error messages (src/lib/repair.ts) — failures fix themselves first, then explain exactly what's wrong.
+- Performance and discovery consequences reuse the existing facts/HUD/world ledger and mystery vault rather than a parallel state store, so saves, exports and rewind remain compatible.
+- Contextual visuals are analyzed in the existing continuity pass and stored on replies, with pure selection policy in context-visuals.ts; this keeps narration fast and removes discarded references on rewind without polluting text memory.
+- Visual retrieval providers live in pictures.server.ts behind findPictures; reuse cast portraits and exact subject/form matching before optional generation so character identity and provider extensibility are preserved.
