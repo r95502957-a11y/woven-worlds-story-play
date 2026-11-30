@@ -1,8 +1,9 @@
 // Browser-safe visual policy. References belong to replies, not the ordinary fact ledger.
 import type { Msg, Story } from "./rp";
 import { findCast, normName, parseBlocks, speakersIn } from "./visuals";
+import { selectCinematicVisuals } from "./cinematic";
 
-export const VISUAL_MODES = ["off", "minimal", "balanced", "immersive"] as const;
+export const VISUAL_MODES = ["off", "minimal", "balanced", "immersive", "cinematic"] as const;
 export type VisualIntensity = (typeof VISUAL_MODES)[number];
 export type VisualSettings = { intensity: VisualIntensity; generation: boolean };
 export type VisualCandidate = {
@@ -12,12 +13,15 @@ export type VisualCandidate = {
   anchor: string; // exact excerpt of the paragraph being illustrated
   important: boolean;
   variant?: string; // specific transformation, outfit, era or environmental state
+  scenePrompt?: string; // full visible scene, without truncating its essential details
 };
 export type ReplyVisual = VisualCandidate & {
   key: string;
   image: string;
   source?: "wiki" | "photo" | "ai" | "upload";
   status?: "pending" | "ready" | "unavailable";
+  cinematic?: boolean;
+  error?: string;
 };
 
 export function visualSettings(s: Pick<Story, "visualSettings">): VisualSettings {
@@ -25,7 +29,7 @@ export function visualSettings(s: Pick<Story, "visualSettings">): VisualSettings
   return { intensity: VISUAL_MODES.find((v) => v === mode) ?? "balanced", generation: s.visualSettings?.generation === true };
 }
 
-export const visualLimit = (mode: VisualIntensity) => ({ off: 0, minimal: 1, balanced: 2, immersive: 4 })[mode];
+export const visualLimit = (mode: VisualIntensity) => ({ off: 0, minimal: 1, balanced: 2, immersive: 4, cinematic: 3 })[mode];
 export const visualKey = (v: VisualCandidate) => `${v.kind}:${normName(v.name)}:${normName(v.variant ?? "")}`;
 
 export function visibleVisuals(s: Story, visuals: ReplyVisual[]): ReplyVisual[] {
@@ -41,7 +45,7 @@ export function repairVisuals(raw: unknown): ReplyVisual[] {
     const v = value as Record<string, unknown>;
     const image = typeof v["image"] === "string" && /^(https:\/\/|data:image\/)/.test(v["image"]) ? v["image"] : "";
     const source = ["wiki", "photo", "ai", "upload"].find((src) => src === v["source"]) as ReplyVisual["source"];
-    return [{ ...candidate, key: visualKey(candidate), image, status: image ? "ready" : v["status"] === "unavailable" ? "unavailable" : "pending", ...(source ? { source } : {}) }];
+    return [{ ...candidate, key: v["cinematic"] === true && typeof v["key"] === "string" ? v["key"] : visualKey(candidate), image, status: image ? "ready" : v["status"] === "unavailable" ? "unavailable" : "pending", ...(source ? { source } : {}), ...(v["cinematic"] === true ? { cinematic: true } : {}), ...(typeof v["error"] === "string" ? { error: v["error"] } : {}) }];
   }).slice(0, 4);
 }
 
@@ -52,12 +56,13 @@ export function readCandidates(raw: unknown): VisualCandidate[] {
     const v = value as Record<string, unknown>;
     if (!["character", "place", "reference"].includes(String(v["kind"])) || typeof v["name"] !== "string" || typeof v["anchor"] !== "string" || typeof v["caption"] !== "string") return [];
     if (!v["name"].trim() || !v["anchor"].trim()) return [];
-    return [{ kind: v["kind"] as VisualCandidate["kind"], name: v["name"].trim().slice(0, 150), caption: v["caption"].trim().slice(0, 300), anchor: v["anchor"].trim().slice(0, 200), important: v["important"] === true, ...(typeof v["variant"] === "string" ? { variant: v["variant"].trim().slice(0, 100) } : {}) }];
+    return [{ kind: v["kind"] as VisualCandidate["kind"], name: v["name"].trim().slice(0, 150), caption: v["caption"].trim().slice(0, 300), anchor: v["anchor"].trim().slice(0, 200), important: v["important"] === true, ...(typeof v["variant"] === "string" ? { variant: v["variant"].trim().slice(0, 100) } : {}), ...(typeof v["scenePrompt"] === "string" ? { scenePrompt: v["scenePrompt"].trim().slice(0, 1600) } : {}) }];
   });
 }
 
 export function selectVisuals(story: Story, msg: Msg, candidates: VisualCandidate[]): ReplyVisual[] {
   const settings = visualSettings(story);
+  if (settings.intensity === "cinematic") return selectCinematicVisuals(story, msg, candidates);
   const limit = visualLimit(settings.intensity);
   if (!limit) return [];
   const index = story.messages.findIndex((m) => m.id === msg.id);

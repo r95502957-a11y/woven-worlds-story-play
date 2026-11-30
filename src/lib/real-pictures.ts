@@ -16,6 +16,7 @@ export function pendingPictures(s: Story): PicReq[] {
   }
   for (const m of s.messages) {
     for (const v of m.visuals ?? []) {
+      if (v.cinematic) continue; // independent fast resolver owns these, not the legacy batch/queue
       if (v.status !== "pending" || v.image) continue;
       const member = v.kind === "character" ? findCast(s.cast, v.name) : undefined;
       if (member) continue; // cast lookup owns the portrait, never run a second identity search
@@ -52,6 +53,7 @@ export function applyPictures(s: Story, results: PicRes[]): Story {
   });
   next.messages = s.messages.map((m) => {
     const visuals = (m.visuals ?? []).map((v) => {
+      if (v.cinematic) return v;
       const member = v.kind === "character" ? findCast(next.cast, v.name) : undefined;
       if (member?.portrait) return { ...v, image: member.portrait, status: "ready" as const, ...(member.source ? { source: member.source } : {}) };
       const hit = byKey.get(`visual:${m.id}:${v.key}`);

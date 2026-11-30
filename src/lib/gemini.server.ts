@@ -231,3 +231,31 @@ export async function geminiText(instructions: string, input: string, json = fal
   }
   throw last;
 }
+
+/** Scene-image calls use the same private Gemini connection, never the public painting queue. */
+export async function geminiImage(prompt: string): Promise<string> {
+  const models = ["gemini-3.1-flash-lite-image", "gemini-3.1-flash-image", "gemini-2.5-flash-image"];
+  let lastStatus = 502;
+  for (const model of models) {
+    if ((cooling.get(model) ?? 0) > Date.now()) continue;
+    try {
+      const response = await fetch(`${base()}/v1beta/models/${model}:generateContent`, {
+        method: "POST", headers: headers(), signal: AbortSignal.timeout(25000),
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio: "16:9" } } }),
+      });
+      lastStatus = response.status;
+      if (!response.ok) {
+        if (shouldTryNextModel(response.status)) { cooling.set(model, Date.now() + COOLDOWN_MS); continue; }
+        throw new GeminiError(response.status, "Scene image request refused");
+      }
+      const result = await response.json() as { candidates?: { content?: { parts?: { inlineData?: { mimeType?: string; data?: string } }[] } }[] };
+      for (const part of result.candidates?.[0]?.content?.parts ?? []) {
+        const image = part.inlineData;
+        if (image?.data && image.mimeType && /^image\/(png|jpeg|webp)$/.test(image.mimeType)) return `data:${image.mimeType};base64,${image.data}`;
+      }
+    } catch (e) {
+      if (e instanceof GeminiError && !shouldTryNextModel(e.status)) throw e;
+    }
+  }
+  throw new GeminiError(lastStatus === 200 ? 502 : lastStatus, "No image model available");
+}
