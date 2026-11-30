@@ -104,6 +104,9 @@ export function storyState(s: Story) {
   const latestUser = [...s.messages].reverse().find((m) => m.role === "user" && !m.ooc)?.text ?? "";
   const parallelBlock = parallelWorldForGm(s.parallelWorld, player, s.hud.location, s.hud.nearby, latestUser, s.hud.threads.length);
   const familiarityBlock = familiarityForGm(s.familiarity, s.hud.nearby, latestUser);
+  const customBlock = s.customInstructions?.length
+    ? `\n\n=== PLAYER CUSTOM INSTRUCTIONS (ALWAYS FOLLOW) ===\n${s.customInstructions.map((x) => `- ${x}`).join("\n")}`
+    : "";
   return `=== STORY SETUP ===
 Fandom/world: ${s.fandom}
 Player character: ${s.character} (${player})
@@ -148,7 +151,7 @@ Active threads: ${s.hud.threads.join("; ") || "—"}
 
 ${parallelBlock}
 
-${familiarityBlock}`;
+${familiarityBlock}${customBlock}`;
 }
 
 export const CONTENT_RULES = `CONTENT — UNRESTRICTED MATURE FICTION

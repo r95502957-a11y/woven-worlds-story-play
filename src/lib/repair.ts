@@ -58,6 +58,15 @@ export function repairStory(raw: unknown): Story | null {
     if (fam) story.familiarity = fam;
     else delete story.familiarity;
   }
+  if (s["customInstructions"] !== undefined) {
+    if (Array.isArray(s["customInstructions"])) {
+      const cleaned = s["customInstructions"].filter((x): x is string => typeof x === "string" && x.trim().length > 0).map((x) => x.trim());
+      if (cleaned.length) story.customInstructions = cleaned;
+      else delete story.customInstructions;
+    } else {
+      delete story.customInstructions;
+    }
+  }
   return story;
 }
 

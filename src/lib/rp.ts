@@ -66,6 +66,7 @@ export type Story = {
   world?: { offscreen: string[]; upcoming: string[]; arc?: string | undefined; intel?: string[] | undefined };
   parallelWorld?: ParallelWorldState; // Omniscient Parallel World Engine state (storylines, synchronized clock, knowledge boundaries, event ledger)
   familiarity?: FamiliarityEntry[]; // Permanent witness & familiarity ledger: what was shown and who already saw it
+  customInstructions?: string[]; // Player-added instructions remembered by the GM every turn
   setup?: StorySetup; // everything the player chose before the story began
   seeds?: LoreSeed[]; // Chekhov's vault: planted details + their hidden truths
   // set when this story is a branch: which story/message it split from

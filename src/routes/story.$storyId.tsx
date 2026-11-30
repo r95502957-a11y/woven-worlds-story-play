@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, BookOpen, GitBranch, Globe2, History, MessageCircleQuestion, Pencil, RotateCcw, Send, Trash2, X } from "lucide-react";
+import { ArrowLeft, BookOpen, GitBranch, Globe2, History, MessageCircleQuestion, Pencil, RotateCcw, ScrollText, Send, Trash2, X } from "lucide-react";
 import { getStory, loadStories, putStory, saveStories, setupLines, uid, type CastMember, type Fact, type Hud, type Msg, type Story } from "@/lib/rp";
 import { buildContext, gmText, playerName, recentTranscript, storyState } from "@/lib/prompts";
 import { branchFrom, rewindTo, withSnap } from "@/lib/timeline";
@@ -112,6 +112,7 @@ function StoryPage() {
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [panel, setPanel] = useState(false);
+  const [instructionsOpen, setInstructionsOpen] = useState(false);
   const [activeMsg, setActiveMsg] = useState<string | null>(null);
   const [typingId, setTypingId] = useState<string | null>(null);
   const [zoom, setZoom] = useState<string | null>(null);
@@ -491,6 +492,13 @@ function StoryPage() {
             {syncing > 0 && <span className="animate-pulse"> · updating memory…</span>}
           </div>
         </div>
+        <button onClick={() => setInstructionsOpen(true)} className="flex items-center gap-1 rounded-full bg-secondary px-3 py-1.5 text-sm">
+          <ScrollText className="h-4 w-4" />
+          <span className="hidden sm:inline">Instructions</span>
+          {(story.customInstructions?.length ?? 0) > 0 && (
+            <span className="rounded-full bg-primary px-1.5 text-[11px] font-medium text-primary-foreground">{story.customInstructions!.length}</span>
+          )}
+        </button>
         <button onClick={() => setPanel(true)} className="flex items-center gap-1 rounded-full bg-secondary px-3 py-1.5 text-sm">
           <BookOpen className="h-4 w-4" /> Story
         </button>
@@ -596,6 +604,7 @@ function StoryPage() {
       </form>
 
       {panel && <StoryPanel story={story} onClose={() => setPanel(false)} onChange={commit} onZoom={setZoom} />}
+      {instructionsOpen && <InstructionsMenu story={story} onClose={() => setInstructionsOpen(false)} onChange={commit} />}
       {zoom && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-background/90 p-4" onClick={() => setZoom(null)}>
           <ZoomImg src={zoom} />
@@ -700,6 +709,69 @@ function MsgActions({ onEdit, onDelete, onRewind, onBranch }: { onEdit: () => vo
       )}
       <button onClick={(e) => { e.stopPropagation(); onEdit(); }} aria-label="Edit" className="rounded-full bg-secondary p-1.5"><Pencil className="h-3 w-3" /></button>
       <button onClick={(e) => { e.stopPropagation(); onDelete(); }} aria-label="Delete" className="rounded-full bg-secondary p-1.5"><Trash2 className="h-3 w-3" /></button>
+    </div>
+  );
+}
+
+function InstructionsMenu({ story, onClose, onChange }: { story: Story; onClose: () => void; onChange: (s: Story) => void }) {
+  const [draft, setDraft] = useState("");
+  const [savedNotice, setSavedNotice] = useState(false);
+  const list = story.customInstructions ?? [];
+
+  function handleRemember(e: React.FormEvent) {
+    e.preventDefault();
+    const text = draft.trim();
+    if (!text) return;
+    const next = [...list, text];
+    onChange({ ...story, customInstructions: next });
+    setDraft("");
+    setSavedNotice(true);
+    setTimeout(() => setSavedNotice(false), 1800);
+  }
+
+  function handleRemove(index: number) {
+    const next = list.filter((_, i) => i !== index);
+    if (next.length) onChange({ ...story, customInstructions: next });
+    else {
+      const { customInstructions: _drop, ...rest } = story;
+      onChange(rest);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end bg-background/60 backdrop-blur-sm" onClick={onClose}>
+      <div className="max-h-[85dvh] w-full overflow-y-auto rounded-t-3xl border-t border-border bg-card p-5" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="font-display text-2xl font-bold">Instructions</h2>
+          <button onClick={onClose} aria-label="Close"><X className="h-5 w-5" /></button>
+        </div>
+        <form onSubmit={handleRemember} className="mb-5 space-y-3">
+          <textarea
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            rows={3}
+            placeholder="Add an instruction for the Game Master to always remember..."
+            className="w-full rounded-xl border border-border bg-secondary px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+          />
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs text-muted-foreground">{savedNotice ? "Remembered for every future turn." : "Saved instructions are sent to the Game Master every turn."}</span>
+            <button type="submit" disabled={!draft.trim()} className="rounded-full bg-primary px-4 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-40">
+              Remember
+            </button>
+          </div>
+        </form>
+        <div className="space-y-2">
+          {!list.length && <p className="text-sm text-muted-foreground">No custom instructions remembered yet.</p>}
+          {list.map((item, idx) => (
+            <div key={`${idx}-${item.slice(0, 16)}`} className="flex items-start justify-between gap-3 rounded-xl bg-secondary p-3 text-sm">
+              <p className="min-w-0 flex-1 whitespace-pre-wrap">{item}</p>
+              <button type="button" onClick={() => handleRemove(idx)} aria-label="Delete instruction" className="shrink-0 rounded-full p-1 text-muted-foreground hover:text-foreground">
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
