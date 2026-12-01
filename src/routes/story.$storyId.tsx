@@ -26,6 +26,7 @@ import { Avatar, Pic, PictureControls, usePictureUrl, useTypewriter } from "@/co
 import { ContextPicture, VisualPreferences } from "@/components/context-visuals";
 import { readCandidates, selectVisuals, visibleVisuals, visualBlockIndex, visualSettings, type ReplyVisual } from "@/lib/context-visuals";
 import { Button } from "@/components/ui/button";
+import { useCinematicVisuals } from "@/hooks/use-cinematic-visuals";
 
 export const Route = createFileRoute("/story/$storyId")({
   head: () => ({
@@ -188,6 +189,7 @@ function StoryPage() {
       // the reply was rewound or regenerated meanwhile → this memory belongs to a timeline that no longer exists
       if (lastGm && !cur.messages.some((m) => m.id === lastGm.id)) return;
       if (visualOnly && lastGm) {
+        if (visualSettings(cur).intensity === "cinematic") return;
         const visuals = selectVisuals(cur, lastGm, readCandidates(r.visuals));
         commit({ ...cur, messages: cur.messages.map((m) => m.id === lastGm.id ? { ...m, visuals } : m) });
         return;
@@ -236,7 +238,7 @@ function StoryPage() {
       }
       next.cast = nextCast;
 
-      if (lastGm) {
+      if (lastGm && visualSettings(next).intensity !== "cinematic") {
         const candidates = readCandidates(r.visuals);
         // Compatibility with a continuity response produced before the visual upgrade.
         if (!candidates.length && r.scene?.show && r.scene.description) {
@@ -315,7 +317,8 @@ function StoryPage() {
             const i = chunk.indexOf("\u0000CUT:");
             if (i >= 0) { lastStatus = Number(chunk.slice(i + 5)) || 500; chunk = chunk.slice(0, i); cut = true; }
             text = before + (before && chunk && !/^\s/.test(chunk) ? " " : "") + chunk;
-            s = { ...s, messages: s.messages.map((m) => (m.id === gmId ? { ...m, text } : m)) };
+            const latest = ref.current?.id === s.id && ref.current.messages.some((m) => m.id === gmId) ? ref.current : s;
+            s = { ...latest, messages: latest.messages.map((m) => (m.id === gmId ? { ...m, text } : m)) };
             ref.current = s;
             setStory(s);
             if (cut) break;
@@ -331,6 +334,7 @@ function StoryPage() {
         // A pure out-of-character answer doesn't move the story, so memory stays as it is.
         const asked = base.messages[base.messages.length - 1];
         const pureOoc = !!asked?.ooc && parseBlocks(text).every((b) => b.kind === "ooc");
+        s = ref.current?.id === s.id && ref.current.messages.some((m) => m.id === gmId) ? ref.current : s;
         if (pureOoc) s = { ...s, messages: s.messages.map((m) => (m.id === gmId ? { ...m, ooc: true } : m)) };
         commit(s);
         setBusy(false);
@@ -356,6 +360,7 @@ function StoryPage() {
   }, [storyId, generate]);
 
   // Real pictures: look up official art / real places for anything new; AI picture only as a fallback.
+  const retryCinematicPicture = useCinematicVisuals(story, ref, commit, busy, setNote);
   const resolving = useRef(new Set<string>());
   useEffect(() => {
     if (!story || visualSettings(story).intensity === "off") return;
@@ -541,7 +546,7 @@ function StoryPage() {
                       </figcaption>
                     </figure>
                   )}
-                  <GmText msg={m} story={story} typing={m.id === typingId} onZoom={setZoom} onAnswer={answerOoc} />
+                  <GmText msg={m} story={story} typing={m.id === typingId} onZoom={setZoom} onAnswer={answerOoc} onRetry={retryCinematicPicture} />
                   {activeMsg === m.id && !busy && (
                     <div className="mt-2 flex flex-wrap gap-2">
                       {m.id === lastGmId && (
@@ -620,16 +625,16 @@ function ZoomImg({ src }: { src: string }) {
   return <img src={url} alt="" className="max-h-full max-w-full rounded-2xl" />;
 }
 
-function GmText({ msg, story, typing, onZoom, onAnswer }: { msg: Msg; story: Story; typing: boolean; onZoom: (u: string) => void; onAnswer: () => void }) {
+function GmText({ msg, story, typing, onZoom, onAnswer, onRetry }: { msg: Msg; story: Story; typing: boolean; onZoom: (u: string) => void; onAnswer: () => void; onRetry: (key: string) => void }) {
   const text = useTypewriter(msg.text, typing);
   if (!msg.text) return <span className="animate-pulse font-display text-[1.2rem] text-muted-foreground">The world stirs…</span>;
-  return <Blocks blocks={parseBlocks(text)} story={story} onZoom={onZoom} onAnswer={typing ? undefined : onAnswer} visuals={visibleVisuals(story, msg.visuals ?? [])} fullText={text} />;
+  return <Blocks blocks={parseBlocks(text)} story={story} onZoom={onZoom} onRetry={onRetry} onAnswer={typing ? undefined : onAnswer} visuals={visibleVisuals(story, msg.visuals ?? [])} fullText={text} />;
 }
 
-function Blocks({ blocks, story, onZoom, onAnswer, visuals = [], fullText = "" }: { blocks: Block[]; story: Story; onZoom: (u: string) => void; onAnswer?: (() => void) | undefined; visuals?: ReplyVisual[]; fullText?: string }) {
+function Blocks({ blocks, story, onZoom, onAnswer, onRetry, visuals = [], fullText = "" }: { blocks: Block[]; story: Story; onZoom: (u: string) => void; onAnswer?: (() => void) | undefined; onRetry?: ((key: string) => void) | undefined; visuals?: ReplyVisual[]; fullText?: string }) {
   const mode = visualSettings(story).intensity;
   const seenSpeakers = new Set<string>();
-  const attached = (i: number) => mode === "off" ? null : visuals.filter((v) => visualBlockIndex(fullText, v.anchor) === i).map((v) => <ContextPicture key={v.key} visual={v} onZoom={onZoom} />);
+  const attached = (i: number) => mode === "off" ? null : visuals.filter((v) => visualBlockIndex(fullText, v.anchor) === i).map((v) => <ContextPicture key={v.key} visual={v} onZoom={onZoom} onRetry={onRetry} />);
   return (
     <div className="space-y-4">
       {blocks.map((b, i) =>
@@ -656,7 +661,7 @@ function Blocks({ blocks, story, onZoom, onAnswer, visuals = [], fullText = "" }
               <Globe2 className="h-3.5 w-3.5" /> {b.kind === "worldDevelopments" ? "World Developments" : `Meanwhile${b.place ? ` · ${b.place}` : ""}`}
             </div>
             {b.blocks.length ? (
-              <Blocks blocks={b.blocks} story={story} onZoom={onZoom} visuals={visuals.filter((v) => b.blocks.some((block) => "text" in block && block.text.includes(v.anchor)))} fullText={b.blocks.map((block) => "text" in block ? block.text : "").join("\n\n")} />
+              <Blocks blocks={b.blocks} story={story} onZoom={onZoom} onRetry={onRetry} visuals={visuals.filter((v) => b.blocks.some((block) => "text" in block && block.text.includes(v.anchor)))} fullText={b.blocks.map((block) => "text" in block ? block.text : "").join("\n\n")} />
             ) : (
               <span className="animate-pulse text-sm text-muted-foreground">Elsewhere…</span>
             )}

@@ -35,7 +35,7 @@ export function selectCinematicVisuals(story: Story, msg: Msg, candidates: Visua
 export function reconcileCinematicVisuals(previous: ReplyVisual[], next: ReplyVisual[]): ReplyVisual[] {
   return next.map((v) => {
     const old = previous.find((p) => p.key === v.key);
-    return old ? { ...old, ...v, image: old.image || v.image, status: old.status ?? v.status, ...(old.source ? { source: old.source } : {}) } : v;
+    return old ? { ...old, ...v, image: old.image || v.image, status: old.status ?? v.status ?? "pending", ...(old.source ? { source: old.source } : {}) } : v;
   });
 }
 

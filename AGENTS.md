@@ -37,3 +37,4 @@ use the editor.
 - Performance and discovery consequences reuse the existing facts/HUD/world ledger and mystery vault rather than a parallel state store, so saves, exports and rewind remain compatible.
 - Contextual visuals are analyzed in the existing continuity pass and stored on replies, with pure selection policy in context-visuals.ts; this keeps narration fast and removes discarded references on rewind without polluting text memory.
 - Visual retrieval providers live in pictures.server.ts behind findPictures; reuse cast portraits and exact subject/form matching before optional generation so character identity and provider extensibility are preserved.
+- Cinematic reply visuals use a separate early/final scene director and per-picture resolver, with pure policy in cinematic.ts and Gemini image calls only in gemini.server.ts; this bypasses the legacy painting queue without changing existing modes or continuity.

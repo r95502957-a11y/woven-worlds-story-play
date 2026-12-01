@@ -64,7 +64,7 @@ const UpdateIn = z.object({
   cast: z.array(z.string().max(400)).max(200).default([]),
   needLooks: z.array(z.string().max(60)).max(30).default([]),
   opening: z.boolean().default(false),
-  visualIntensity: z.enum(["off", "minimal", "balanced", "immersive"]).default("balanced"),
+  visualIntensity: z.enum(["off", "minimal", "balanced", "immersive", "cinematic"]).default("balanced"),
   recentVisuals: z.array(z.string().max(250)).max(20).default([]),
   visualOnly: z.boolean().default(false),
 });
@@ -113,7 +113,8 @@ PERFORMANCE & DISCOVERY CONTINUITY
 - Remove a condition or equipment/skill fact ONLY when an explicit event makes it outdated; include its updated replacement when still relevant. Omission from the latest scene is not recovery, repair or forgetting. Preserve enduring properties and mastery limits.
 - Each new mystery needs a fixed underlying answer and independent origin, including secret identities/hidden histories when relevant; respect canon and existing vault truths. Record genuinely new clues in seeds.updates.hint, across chapters; do not rewrite a secret to match speculation. False leads have a coherent mundane explanation or an established mistaken/lying source, not random deception.
 - A discovery is confirmed only if actually demonstrated/revealed, not guessed. Record the discovered truth and who learned it in newFacts ONLY after revelation; carry causal changes to relationships, access, conflicts and faction plans into checkpoint, chapterSummary and world.offscreen/upcoming as applicable. Do not expose unrevealed secrets in player-facing facts/HUD, or grant absent NPCs unexplained knowledge. Preserve unaffected canon events.
-${data.visualOnly ? "OVERRIDE: This is a pure out-of-character explanation. Output ONLY {\"visuals\": [...]} using the visual analysis rules above. Do NOT update facts, HUD, chapters, cast, world or lore; the story has not moved." : ""}`,
+${data.visualOnly ? "OVERRIDE: This is a pure out-of-character explanation. Output ONLY {\"visuals\": [...]} using the visual analysis rules above. Do NOT update facts, HUD, chapters, cast, world or lore; the story has not moved." : ""}
+${data.visualIntensity === "cinematic" ? "CINEMATIC OVERRIDE: A separate fast scene director owns pictures. Return visuals: [] here; keep all ordinary continuity work unchanged." : ""}`,
         true,
       );
       return { result: JSON.stringify(parseLooseJson(text)), error: null };
