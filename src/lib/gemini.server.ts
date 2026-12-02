@@ -233,11 +233,17 @@ export async function geminiText(instructions: string, input: string, json = fal
 }
 
 /** Scene-image calls use the same private Gemini connection, never the public painting queue. */
+const imageFailures = new Map<string, { status: number; zeroQuota: boolean }>();
 export async function geminiImage(prompt: string): Promise<string> {
   const models = ["gemini-3.1-flash-lite-image", "gemini-3.1-flash-image", "gemini-2.5-flash-image"];
   let lastStatus = 502;
+  let zeroQuota = false;
   for (const model of models) {
-    if ((cooling.get(model) ?? 0) > Date.now()) continue;
+    if ((cooling.get(model) ?? 0) > Date.now()) {
+      const failed = imageFailures.get(model);
+      if (failed) { lastStatus = failed.status; zeroQuota ||= failed.zeroQuota; }
+      continue;
+    }
     try {
       const response = await fetch(`${base()}/v1beta/models/${model}:generateContent`, {
         method: "POST", headers: headers(), signal: AbortSignal.timeout(25000),
@@ -245,7 +251,11 @@ export async function geminiImage(prompt: string): Promise<string> {
       });
       lastStatus = response.status;
       if (!response.ok) {
-        if (shouldTryNextModel(response.status)) { cooling.set(model, Date.now() + COOLDOWN_MS); continue; }
+        if (response.status === 429) {
+          const detail = await response.text();
+          if (/limit:\s*0\b/.test(detail)) zeroQuota = true;
+        }
+        if (shouldTryNextModel(response.status)) { imageFailures.set(model, { status: response.status, zeroQuota }); cooling.set(model, Date.now() + COOLDOWN_MS); continue; }
         throw new GeminiError(response.status, "Scene image request refused");
       }
       const result = await response.json() as { candidates?: { content?: { parts?: { inlineData?: { mimeType?: string; data?: string } }[] } }[] };
@@ -257,5 +267,5 @@ export async function geminiImage(prompt: string): Promise<string> {
       if (e instanceof GeminiError && !shouldTryNextModel(e.status)) throw e;
     }
   }
-  throw new GeminiError(lastStatus === 200 ? 502 : lastStatus, "No image model available");
+  throw new GeminiError(zeroQuota ? 429 : lastStatus === 200 ? 502 : lastStatus, zeroQuota ? "Image quota is zero" : "No image model available");
 }

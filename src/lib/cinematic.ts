@@ -1,7 +1,14 @@
 // Pure policy for per-reply scene pictures; legacy visual selection stays unchanged.
 import type { Msg, Story } from "./rp";
 import type { ReplyVisual, VisualCandidate } from "./context-visuals";
-import { findCast, normName, seedFrom } from "./visuals";
+import { findCast, normName, parseBlocks, seedFrom } from "./visuals";
+
+/** An empty/malformed director result still illustrates the actual prose, never random filler. */
+export function cinematicFallback(text: string, location: string): VisualCandidate[] {
+  const paragraph = parseBlocks(text).find((b) => b.kind === "narration");
+  if (!paragraph || paragraph.kind !== "narration") return [];
+  return [{ kind: "place", name: location.trim().slice(0, 150) || "Current scene", caption: "Current scene", anchor: paragraph.text.slice(0, 100), important: true, scenePrompt: paragraph.text.slice(0, 1600) }];
+}
 
 export function cinematicKey(v: VisualCandidate) {
   return `cinematic:${v.kind}:${normName(v.name)}:${normName(v.variant ?? "")}:${seedFrom(v.scenePrompt || v.caption)}`;

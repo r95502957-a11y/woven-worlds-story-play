@@ -30,7 +30,7 @@ export function VisualPreferences({ story, onChange }: { story: Story; onChange:
 }
 
 export function ContextPicture({ visual, onZoom, onRetry }: { visual: ReplyVisual; onZoom: (src: string) => void; onRetry?: ((key: string) => void) | undefined }) {
-  const fallback = <div className="flex aspect-video w-full flex-col items-center justify-center gap-3 bg-secondary px-5 text-center text-xs text-muted-foreground"><ImageOff className="h-5 w-5 shrink-0" /><span>{visual.error || "Picture unavailable"}</span>{visual.cinematic && onRetry && <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); onRetry(visual.key); }}><RefreshCw className="h-4 w-4" />Retry picture</Button>}</div>;
+  const fallback = <div className={`flex w-full flex-col items-center justify-center gap-3 bg-secondary px-5 text-center text-xs text-muted-foreground ${visual.cinematic ? "py-5" : "aspect-video"}`}><ImageOff className="h-5 w-5 shrink-0" /><span>{visual.error || "Picture unavailable"}</span>{visual.cinematic && onRetry && <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); onRetry(visual.key); }}><RefreshCw className="h-4 w-4" />Retry picture</Button>}</div>;
   return (
     <figure className={`my-4 w-full overflow-hidden rounded-lg border border-border ${visual.cinematic ? "max-w-none" : "max-w-lg"}`}>
       {visual.status === "unavailable" ? fallback : visual.image ? (

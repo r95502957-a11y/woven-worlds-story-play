@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyStory, exportJson, parseExport } from "@/lib/transfer";
-import { cinematicPrompt, reconcileCinematicVisuals, selectCinematicVisuals } from "@/lib/cinematic";
+import { cinematicFallback, cinematicPrompt, reconcileCinematicVisuals, selectCinematicVisuals } from "@/lib/cinematic";
 import { readCandidates, repairVisuals, selectVisuals, visualSettings, type VisualCandidate } from "@/lib/context-visuals";
 import { applyPictures, pendingPictures } from "@/lib/real-pictures";
 import { rewindTo } from "@/lib/timeline";
@@ -12,6 +12,10 @@ const blast: VisualCandidate = { ...scene, kind: "reference", name: "Nuclear exp
 const story = () => ({ ...emptyStory(), fandom: "Original world", visualSettings: { intensity: "cinematic" as const, generation: true }, messages: [msg] });
 
 describe("cinematic scene rules", () => {
+  it("an empty director uses actual visible narration, never unrelated scenery", () => {
+    expect(cinematicFallback("A nuclear explosion blooms over the planet.", "Space")[0]?.scenePrompt).toBe("A nuclear explosion blooms over the planet.");
+    expect(cinematicFallback("[OOC] This is just a question.", "Space")).toEqual([]);
+  });
   it("selects scene pictures for a reply and caps at three", () => {
     const s = story();
     expect(visualSettings(s).intensity).toBe("cinematic");

@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { analyzeCinematicReply, resolveCinematicPicture } from "@/lib/cinematic.functions";
 import { cinematicPrompt, reconcileCinematicVisuals, selectCinematicVisuals } from "@/lib/cinematic";
 import { visualSettings } from "@/lib/context-visuals";
-import { shrinkImage } from "@/lib/visuals";
+import { findCast, shrinkImage } from "@/lib/visuals";
 import type { Story } from "@/lib/rp";
 
 /** Early scene analysis and independently resolving pictures never block narration or continuity. */
@@ -53,6 +53,7 @@ export function useCinematicVisuals(story: Story | null | undefined, current: Re
       void resolve({ data: {
         fandom: story.fandom.slice(0, 300), ...(story.wiki ? { wiki: story.wiki } : {}), kind: visual.kind, name: visual.name,
         ...(visual.variant ? { variant: visual.variant } : {}), prompt: cinematicPrompt(story, visual).slice(0, 6000), generation: visualSettings(story).generation,
+        originalCharacter: visual.kind === "character" && (findCast(story.cast, visual.name)?.canon === false || /^original\b/i.test(story.fandom)),
         excluded: before.filter((m) => m.role === "gm").slice(-6).flatMap((m) => (m.visuals ?? []).map((v) => v.image)).filter((u) => u.startsWith("https://") && u.length <= 2000).slice(-20),
       } }).then(async (result) => {
         let image = result.image;
