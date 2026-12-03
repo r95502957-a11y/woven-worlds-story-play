@@ -3,3 +3,9 @@
 - [x] Start picture work alongside narration, resolve independently, and use the existing Gemini connection for missing scenes.
 - [x] Preserve saves, rewind, legacy visual modes; test policies and verify the live reply flow.
 - [ ] Verify actual generated image quality and time-to-image: blocked by the user's Gemini image-model quota of zero; Google billing/image access required.
+
+# Adaptive novel planner
+- [ ] Add persistent novel-level arc and chapter plans for new and existing stories.
+- [ ] Feed stable plans to the GM and revise only after chapter transitions or meaningful player divergence.
+- [ ] Add a spoiler-protected Plan view and preserve save, repair, export, rewind, and branch behavior.
+- [ ] Test planner rules and verify the live story flow.
