@@ -19,6 +19,21 @@ async function getJson(url: string, ms = 8000): Promise<unknown> {
 const tokens = (s: string) =>
   s.toLowerCase().replace(/\(.*?\)/g, " ").replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length > 1);
 
+const PHOTO_STOP = new Set(["the", "of", "and", "in", "at", "file", "with", "from", "into", "over", "under", "near", "inside", "outside", "scene", "view", "current", "jpg", "jpeg", "png", "webp"]);
+
+/** Score how well a free-library title matches a scene/photo query (0 = unrelated). */
+export function photoMatchScore(query: string, title: string) {
+  if (!title || title.includes("/")) return 0;
+  const want = tokens(query).filter((w) => w.length > 2 && !PHOTO_STOP.has(w));
+  if (!want.length) return 0;
+  const have = new Set(tokens(title));
+  const hits = want.filter((w) => have.has(w)).length;
+  if (hits === 0) return 0;
+  // Require all words for 1-2 word queries; for longer scene queries require at least half (min 2).
+  const needed = want.length <= 2 ? want.length : Math.max(2, Math.ceil(want.length * 0.5));
+  return hits >= needed ? hits / want.length : 0;
+}
+
 export function wikiCandidates(fandom: string, wiki?: string) {
   const out: string[] = [];
   const clean = (s: string) => s.toLowerCase().replace(/\.fandom\.com.*$/, "").replace(/^https?:\/\//, "").replace(/[^a-z0-9-]/g, "");
@@ -64,12 +79,38 @@ async function photo(q: string) {
   const ov = (await getJson(
     `https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=5&mature=false&aspect_ratio=wide`,
   )) as { results?: { url?: string; title?: string; width?: number }[] } | null;
-  const u = ov?.results?.find((r) => r.url?.startsWith("https://") && (r.width ?? 0) >= 400 && isSubjectMatch(q, r.title ?? ""))?.url;
+  const u = ov?.results?.find((r) => r.url?.startsWith("https://") && (r.width ?? 0) >= 400 && (isSubjectMatch(q, r.title ?? "") || photoMatchScore(q, r.title ?? "") > 0))?.url;
   if (u) return u;
   const cm = (await getJson(
     `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(q + " filetype:bitmap")}&gsrlimit=5&prop=imageinfo&iiprop=url&iiurlwidth=1024&format=json&origin=*`,
   )) as { query?: { pages?: Record<string, { title?: string; imageinfo?: { thumburl?: string }[] }> } } | null;
-  return Object.values(cm?.query?.pages ?? {}).find((p) => p.imageinfo?.[0]?.thumburl?.startsWith("https://") && isSubjectMatch(q, p.title ?? ""))?.imageinfo?.[0]?.thumburl ?? null;
+  const cmHit = Object.values(cm?.query?.pages ?? {}).find((p) => p.imageinfo?.[0]?.thumburl?.startsWith("https://") && (isSubjectMatch(q, p.title ?? "") || photoMatchScore(q, p.title ?? "") > 0))?.imageinfo?.[0]?.thumburl;
+  if (cmHit) return cmHit;
+  if (/space|planet|nebula|galaxy|orbit|star|moon|mars|earth|rocket|station|cosmos|asteroid|comet|sun|solar|lunar|astronaut|explosion|supernova/i.test(q)) {
+    const nasa = (await getJson(`https://images-api.nasa.gov/search?q=${encodeURIComponent(q)}&media_type=image&page_size=5`)) as { collection?: { items?: { data?: { title?: string }[]; links?: { href?: string; rel?: string }[] }[] } } | null;
+    const nasaHit = nasa?.collection?.items?.find((it) => it.links?.some((l) => l.href?.startsWith("https://")) && photoMatchScore(q, it.data?.[0]?.title ?? "") > 0)?.links?.find((l) => l.href?.startsWith("https://"))?.href;
+    if (nasaHit) return nasaHit;
+  }
+  return null;
+}
+
+/** Free, unlimited AI scene illustration fallback (no billing or API key required). */
+export async function freeSceneImage(prompt: string, seed: number): Promise<string | null> {
+  const clean = prompt.replace(/\s+/g, " ").trim().slice(0, 420);
+  if (!clean) return null;
+  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(clean)}?width=960&height=540&nologo=true&seed=${Math.abs(Math.floor(seed)) % 1_000_000}`;
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 20_000);
+  try {
+    const r = await fetch(url, { headers: UA, signal: ctrl.signal });
+    const ct = r.headers.get("content-type") ?? "";
+    if (!r.ok || !ct.startsWith("image/")) return null;
+    return url;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(t);
+  }
 }
 
 /** Require every meaningful subject/form token, not a single overlapping keyword. */

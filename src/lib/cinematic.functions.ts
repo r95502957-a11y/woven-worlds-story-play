@@ -33,9 +33,14 @@ export const resolveCinematicPicture = createServerFn({ method: "POST" })
     try {
       const { geminiImage } = await import("./gemini.server");
       return { image: await geminiImage(data.prompt), source: "ai" as const, error: null };
-    } catch (e) {
-      const status = (e as { status?: number }).status;
-      const noQuota = e instanceof Error && e.message === "Image quota is zero";
-      return { image: "", source: null, error: noQuota ? "Your Gemini key has zero image-generation quota. Enable image-model billing/access in Google AI Studio, then retry." : status === 429 ? "Gemini image quota reached. Retry pictures later." : status === 403 ? "Scene generation isn't available on this Gemini key. Enable image-model access or use reference pictures." : "Scene illustration couldn't load. Retry pictures; your story is saved." };
+    } catch {
+      // Free unlimited fallback when Gemini image quota is 0 or unavailable (no billing required).
+      const { findRealPicture, freeSceneImage } = await import("./pictures.server");
+      const seed = [...`${data.name}:${data.variant ?? ""}:${data.prompt.slice(0, 120)}`].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7);
+      const freeUrl = await freeSceneImage(data.prompt, seed);
+      if (freeUrl && !data.excluded.includes(freeUrl)) return { image: freeUrl, source: "ai" as const, error: null };
+      const fallbackHit = await findRealPicture(data.fandom, data.wiki, { key: "cinematic-fallback", kind: data.kind === "character" && data.variant ? "reference" : data.kind, name: data.name, ...(data.variant ? { variant: data.variant } : {}), photo: [data.name, data.variant].filter(Boolean).join(" ") });
+      if (fallbackHit && !data.excluded.includes(fallbackHit.url)) return { image: fallbackHit.url, source: fallbackHit.source, error: null };
+      return { image: "", source: null, error: "Scene illustration couldn't load right now. Tap Retry picture." };
     }
   });
