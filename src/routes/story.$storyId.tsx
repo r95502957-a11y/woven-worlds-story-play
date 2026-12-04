@@ -27,6 +27,9 @@ import { ContextPicture, VisualPreferences } from "@/components/context-visuals"
 import { readCandidates, selectVisuals, visibleVisuals, visualBlockIndex, visualSettings, type ReplyVisual } from "@/lib/context-visuals";
 import { Button } from "@/components/ui/button";
 import { useCinematicVisuals } from "@/hooks/use-cinematic-visuals";
+import { mergeStoryPlan, type PlanPatch, type StoryPlan } from "@/lib/story-planner";
+import { prepareStoryPlan } from "@/lib/story-planner.functions";
+import { StoryPlanView } from "@/components/story-plan";
 
 export const Route = createFileRoute("/story/$storyId")({
   head: () => ({
@@ -97,6 +100,7 @@ type LedgerResult = {
   parallelWorld?: ParallelWorldPatch;
   familiarity?: FamiliarityPatch[];
   visuals?: unknown;
+  storyPlan?: PlanPatch;
 };
 
 function cleanList(v: unknown[] | undefined, fallback: string[]) {
@@ -126,6 +130,11 @@ function StoryPage() {
   const stick = useRef(true);
   const box = useRef<HTMLTextAreaElement>(null);
   const ledgerFn = useServerFn(updateLedger);
+  const plannerFn = useServerFn(prepareStoryPlan);
+  const [planning, setPlanning] = useState(false);
+  const [planError, setPlanError] = useState('');
+  const pendingPlans = useRef(new Map<string, Promise<StoryPlan | null>>());
+  const attemptedPlans = useRef(new Set<string>());
   const started = useRef(false);
 
   useEffect(() => {
@@ -139,6 +148,32 @@ function StoryPage() {
     setStory(s);
     putStory(s);
   }, []);
+
+  const ensurePlan = useCallback(async (base: Story): Promise<Story> => {
+    if (base.storyPlan) return base;
+    const fingerprint = `${base.id}:${base.messages.map((m) => m.id).join(',')}`;
+    let request = pendingPlans.current.get(fingerprint);
+    if (!request) {
+      attemptedPlans.current.add(base.id);
+      setPlanning(true); setPlanError('');
+      request = plannerFn({ data: { context: storyState(base).slice(0, 60000), transcript: recentTranscript(base).map((m) => `${m.role}: ${gmText(m)}`).join('\n\n').slice(-30000), chapter: base.chapters.length + 1, turn: base.messages.length } })
+        .then((r) => { if (r.error) setPlanError(r.error); return r.plan; })
+        .catch(() => { setPlanError('The story planner is unavailable right now. Your story can still continue.'); return null; });
+      pendingPlans.current.set(fingerprint, request);
+    }
+    const plan = await request;
+    pendingPlans.current.delete(fingerprint);
+    setPlanning(pendingPlans.current.size > 0);
+    const current = ref.current;
+    if (!plan || !current || current.id !== base.id || current.messages.map((m) => m.id).join(',') !== base.messages.map((m) => m.id).join(',')) return base;
+    const next = { ...current, storyPlan: current.storyPlan ?? plan };
+    commit(next);
+    return next;
+  }, [plannerFn, commit]);
+
+  useEffect(() => {
+    if (story && story.messages.length > 0 && !story.storyPlan && !busy && !attemptedPlans.current.has(story.id)) void ensurePlan(story);
+  }, [story, busy, ensurePlan]);
 
   const runLedger = useCallback(
     async (s: Story, visualOnly = false) => {
@@ -262,6 +297,14 @@ function StoryPage() {
         next.summarizedUpTo = cur.messages.length;
         next.hud = { ...next.hud, chapter: `Chapter ${next.chapters.length + 1}` };
       }
+      const planned = mergeStoryPlan(cur.storyPlan, r.storyPlan, {
+        turn: s.messages.filter((m) => m.role === 'gm' && !m.ooc).length,
+        completedChapters: next.chapters.length,
+        chapterComplete: Boolean(r.chapterComplete && r.chapterSummary),
+        transcript: recent,
+        playerText: [...s.messages].reverse().find((m) => m.role === 'user' && !m.ooc)?.text ?? '',
+      });
+      if (planned) next.storyPlan = planned;
       // remember the memory as it stands right after this reply, so you can rewind or branch here later
       commit(lastGm ? withSnap(next, lastGm.id) : next);
     },
@@ -272,6 +315,8 @@ function StoryPage() {
     async (base: Story) => {
       setBusy(true);
       setError("");
+      base = await ensurePlan(base);
+      if (ref.current?.id !== base.id || ref.current.messages.map((m) => m.id).join(',') !== base.messages.map((m) => m.id).join(',')) { setBusy(false); return; }
       const gmId = uid();
       setTypingId(gmId);
       stick.current = true;
@@ -346,7 +391,7 @@ function StoryPage() {
         setBusy(false);
       }
     },
-    [commit, runLedger],
+    [commit, runLedger, ensurePlan],
   );
 
   useEffect(() => {
@@ -608,7 +653,7 @@ function StoryPage() {
         </div>
       </form>
 
-      {panel && <StoryPanel story={story} onClose={() => setPanel(false)} onChange={commit} onZoom={setZoom} />}
+      {panel && <StoryPanel story={story} onClose={() => setPanel(false)} onChange={commit} onZoom={setZoom} planning={planning} planError={planError} onPlan={() => { const current = ref.current; if (current) void ensurePlan(current); }} />}
       {instructionsOpen && <InstructionsMenu story={story} onClose={() => setInstructionsOpen(false)} onChange={commit} />}
       {zoom && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-background/90 p-4" onClick={() => setZoom(null)}>
@@ -781,8 +826,8 @@ function InstructionsMenu({ story, onClose, onChange }: { story: Story; onClose:
   );
 }
 
-function StoryPanel({ story, onClose, onChange, onZoom }: { story: Story; onClose: () => void; onChange: (s: Story) => void; onZoom: (u: string) => void }) {
-  const [tab, setTab] = useState<"status" | "cast" | "world" | "lore" | "memory" | "chapters" | "canon" | "visuals">("status");
+function StoryPanel({ story, onClose, onChange, onZoom, planning, planError, onPlan }: { story: Story; onClose: () => void; onChange: (s: Story) => void; onZoom: (u: string) => void; planning: boolean; planError: string; onPlan: () => void }) {
+  const [tab, setTab] = useState<"status" | "cast" | "world" | "lore" | "memory" | "chapters" | "canon" | "visuals" | "plan">("status");
   const h = story.hud;
   const cast = story.cast ?? [];
   const setMember = (id: string, patch: Partial<CastMember>) =>
@@ -796,7 +841,7 @@ function StoryPanel({ story, onClose, onChange, onZoom }: { story: Story; onClos
           <button onClick={onClose} aria-label="Close"><X className="h-5 w-5" /></button>
         </div>
         <div className="mb-4 flex gap-2 overflow-x-auto">
-          {(["status", "cast", "world", "lore", "memory", "chapters", "canon", "visuals"] as const).map((t) => (
+          {(["status", "cast", "world", "lore", "memory", "chapters", "canon", "visuals", "plan"] as const).map((t) => (
             <button key={t} onClick={() => setTab(t)} className={`rounded-full px-4 py-1.5 text-sm capitalize ${tab === t ? "bg-primary text-primary-foreground" : "bg-secondary"}`}>{t}</button>
           ))}
         </div>
@@ -893,6 +938,7 @@ function StoryPanel({ story, onClose, onChange, onZoom }: { story: Story; onClos
           </div>
         )}
         {tab === "visuals" && <VisualPreferences story={story} onChange={onChange} />}
+        {tab === "plan" && <StoryPlanView story={story} preparing={planning} error={planError} onRetry={onPlan} />}
         {tab === "world" && <WorldTab story={story} />}
         {tab === "lore" && <LoreTab story={story} />}
         {tab === "canon" && <p className="whitespace-pre-wrap text-sm text-muted-foreground">{story.canon}</p>}

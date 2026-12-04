@@ -6,6 +6,8 @@ import { buildCanonSheet } from "@/lib/rp.functions";
 import { findPictures } from "@/lib/pictures.functions";
 import { emptyHud, putStory, uid, type Story } from "@/lib/rp";
 import { newCastMember, sceneUrl } from "@/lib/visuals";
+import { prepareStoryPlan } from "@/lib/story-planner.functions";
+import { storyState } from "@/lib/prompts";
 
 export const Route = createFileRoute("/new")({
   head: () => ({
@@ -27,6 +29,7 @@ const field =
 function NewStory() {
   const nav = useNavigate();
   const canonFn = useServerFn(buildCanonSheet);
+  const plannerFn = useServerFn(prepareStoryPlan);
   const [fandom, setFandom] = useState("");
   const [character, setCharacter] = useState("");
   const [start, setStart] = useState("");
@@ -71,6 +74,8 @@ function NewStory() {
     const cov = found?.results[0];
     story.cover = cov?.url ?? sceneUrl(story, res.cover || `${res.title}, ${fandom}`);
     story.coverSource = cov?.url ? (cov.source ?? "wiki") : "ai";
+    const planned = await plannerFn({ data: { context: storyState(story), transcript: '', chapter: 1, turn: 0 } }).catch(() => null);
+    if (planned?.plan) story.storyPlan = planned.plan;
     putStory(story);
     nav({ to: "/story/$storyId", params: { storyId: id } });
   }

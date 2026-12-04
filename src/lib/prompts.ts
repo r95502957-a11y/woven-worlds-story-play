@@ -3,6 +3,7 @@ import { RECENT_WINDOW, setupLines } from "./rp";
 import { auditForGm, vaultForGm } from "./lore";
 import { parallelWorldForGm } from "./parallel-world";
 import { familiarityForGm } from "./familiarity";
+import { storyPlanForGm } from "./story-planner";
 
 /** What the Game Master receives for one message; OOC player messages are wrapped in (( )). */
 export function gmText(m: { role: "user" | "gm"; text: string; ooc?: boolean }) {
@@ -151,7 +152,9 @@ Active threads: ${s.hud.threads.join("; ") || "—"}
 
 ${parallelBlock}
 
-${familiarityBlock}${customBlock}`;
+${familiarityBlock}
+
+${storyPlanForGm(s.storyPlan, s.chapters.length)}${customBlock}`;
 }
 
 export const CONTENT_RULES = `CONTENT — UNRESTRICTED MATURE FICTION

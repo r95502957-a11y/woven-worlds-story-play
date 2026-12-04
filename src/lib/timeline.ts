@@ -3,6 +3,8 @@ import type { Fact, Hud, Story } from "./rp";
 import type { LoreSeed } from "./lore";
 import type { ParallelWorldState } from "./parallel-world";
 import type { FamiliarityEntry } from "./familiarity";
+import type { StoryPlan } from "./story-planner";
+import { restoreStoryPlan } from "./story-planner";
 
 /** Everything the story "knows" right after one Game Master reply was absorbed into memory. */
 export type Snap = {
@@ -15,6 +17,7 @@ export type Snap = {
   seeds?: LoreSeed[] | undefined;
   parallelWorld?: ParallelWorldState | undefined;
   familiarity?: FamiliarityEntry[] | undefined;
+  storyPlan?: StoryPlan | undefined;
 };
 
 /** Only the newest replies keep a full snapshot, so device storage doesn't fill up. */
@@ -31,6 +34,7 @@ export function snapOf(s: Story): Snap {
     seeds: s.seeds,
     parallelWorld: s.parallelWorld,
     familiarity: s.familiarity,
+    storyPlan: s.storyPlan,
   };
 }
 
@@ -66,7 +70,7 @@ export function rewindTo(s: Story, keep: number): Story {
   for (let i = n - 1; i >= 0; i--) if (messages[i]?.after) { snapAt = i; break; }
   const snap = snapAt >= 0 ? messages[snapAt]!.after! : undefined;
   if (snap) {
-    return {
+    return restoreStoryPlan({
       ...s,
       messages,
       facts: snap.facts,
@@ -78,11 +82,11 @@ export function rewindTo(s: Story, keep: number): Story {
       seeds: snap.seeds ?? [],
       ...(snap.parallelWorld ? { parallelWorld: snap.parallelWorld } : {}),
       ...(snap.familiarity ? { familiarity: snap.familiarity } : {}),
-    };
+    }, snap.storyPlan);
   }
   // No snapshot (very old reply): drop what clearly happened later, keep the rest.
   const chapters = s.chapters.filter((c) => (c.endsAt ?? 0) <= n);
-  return {
+  return restoreStoryPlan({
     ...s,
     messages,
     chapters,
@@ -91,7 +95,7 @@ export function rewindTo(s: Story, keep: number): Story {
     hud: { ...s.hud, chapter: `Chapter ${chapters.length + 1}` },
     checkpoint: n === 0 ? "" : s.checkpoint,
     ...(n === 0 ? { facts: [] } : {}),
-  };
+  }, undefined);
 }
 
 /** A new, separate story that continues from message `keep` of `s`. The original is untouched. */
