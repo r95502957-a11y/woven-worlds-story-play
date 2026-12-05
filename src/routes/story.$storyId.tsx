@@ -301,7 +301,7 @@ function StoryPage() {
         turn: s.messages.filter((m) => m.role === 'gm' && !m.ooc).length,
         completedChapters: next.chapters.length,
         chapterComplete: Boolean(r.chapterComplete && r.chapterSummary),
-        transcript: recent,
+        transcript: s.messages.slice(-2).map((m) => `${m.role}: ${m.text}`).join('\n\n'),
         playerText: [...s.messages].reverse().find((m) => m.role === 'user' && !m.ooc)?.text ?? '',
       });
       if (planned) next.storyPlan = planned;
@@ -315,6 +315,8 @@ function StoryPage() {
     async (base: Story) => {
       setBusy(true);
       setError("");
+      // Save the declared player turn before planning so timeline guards compare the same history.
+      commit(base);
       base = await ensurePlan(base);
       if (ref.current?.id !== base.id || ref.current.messages.map((m) => m.id).join(',') !== base.messages.map((m) => m.id).join(',')) { setBusy(false); return; }
       const gmId = uid();

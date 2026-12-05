@@ -5,7 +5,8 @@
 - [ ] Verify actual generated image quality and time-to-image: blocked by the user's Gemini image-model quota of zero; Google billing/image access required.
 
 # Adaptive novel planner
-- [ ] Add persistent novel-level arc and chapter plans for new and existing stories.
-- [ ] Feed stable plans to the GM and revise only after chapter transitions or meaningful player divergence.
-- [ ] Add a spoiler-protected Plan view and preserve save, repair, export, rewind, and branch behavior.
-- [ ] Test planner rules and verify the live story flow.
+- [x] Add persistent novel-level arc and chapter plans for new and existing stories.
+- [x] Feed stable plans to the GM and revise only after chapter transitions or meaningful player divergence.
+- [x] Add a spoiler-protected Plan view and preserve save, repair, export, rewind, and branch behavior.
+- [x] Test planner rules (96 tests pass); verify real campaign creation, saved plan reload, GM roadmap input, and mobile layout.
+- [ ] Verify a complete live divergence-to-revised-plan cycle: Gemini replies stalled and fallback models returned rate limits/timeouts during verification; merge/revision policies are covered by passing tests.
