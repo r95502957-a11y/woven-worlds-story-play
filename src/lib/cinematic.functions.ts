@@ -28,7 +28,7 @@ export const resolveCinematicPicture = createServerFn({ method: "POST" })
       const { findRealPicture } = await import("./pictures.server");
       const hit = await findRealPicture(data.fandom, data.wiki, { key: "cinematic", kind: data.kind === "character" && data.variant ? "reference" : data.kind, name: data.name, ...(data.variant ? { variant: data.variant } : {}), ...(data.kind === "place" ? { photo: data.name } : {}) });
       if (hit && !data.excluded.includes(hit.url)) return { image: hit.url, source: hit.source, error: null };
-      if (data.kind === "character" || !data.generation) return { image: "", source: null, error: "No matching reference found. No unrelated picture was substituted." };
+      if (!data.generation) return { image: "", source: null, error: "No matching reference found. Turn on Generate missing illustrations to create one." };
     }
     try {
       const { geminiImage } = await import("./gemini.server");
@@ -37,7 +37,8 @@ export const resolveCinematicPicture = createServerFn({ method: "POST" })
       // Free unlimited fallback when Gemini image quota is 0 or unavailable (no billing required).
       const { findRealPicture, freeSceneImage } = await import("./pictures.server");
       const seed = [...`${data.name}:${data.variant ?? ""}:${data.prompt.slice(0, 120)}`].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7);
-      const freeUrl = await freeSceneImage(data.prompt, seed);
+      const shortPrompt = [data.name, data.variant, data.fandom, "cinematic scene"].filter(Boolean).join(", ");
+      const freeUrl = (await freeSceneImage(data.prompt, seed)) ?? (await freeSceneImage(shortPrompt, seed + 1));
       if (freeUrl && !data.excluded.includes(freeUrl)) return { image: freeUrl, source: "ai" as const, error: null };
       const fallbackHit = await findRealPicture(data.fandom, data.wiki, { key: "cinematic-fallback", kind: data.kind === "character" && data.variant ? "reference" : data.kind, name: data.name, ...(data.variant ? { variant: data.variant } : {}), photo: [data.name, data.variant].filter(Boolean).join(" ") });
       if (fallbackHit && !data.excluded.includes(fallbackHit.url)) return { image: fallbackHit.url, source: fallbackHit.source, error: null };
