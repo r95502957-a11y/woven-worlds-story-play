@@ -10,3 +10,10 @@
 - [x] Add a spoiler-protected Plan view and preserve save, repair, export, rewind, and branch behavior.
 - [x] Test planner rules (96 tests pass); verify real campaign creation, saved plan reload, GM roadmap input, and mobile layout.
 - [ ] Verify a complete live divergence-to-revised-plan cycle: Gemini replies stalled and fallback models returned rate limits/timeouts during verification; merge/revision policies are covered by passing tests.
+
+# Genesis Engine
+- [ ] Phase 1–3: Shared Genesis world state, World/NPC Genesis, Dynamic Potential, Psychology, and Antagonist Evolution.
+- [ ] Phase 4–7: World Simulation (World Clock), Emergent Story, Power Evolution, Mystery, Consequence, Possibility, Continuity & Canon Protection, and Genesis Director.
+- [ ] Phase 8: Gemini server functions + additive integration into RP engine (rp.ts, repair.ts, timeline.ts, prompts.ts, rp.functions.ts, story.$storyId.tsx).
+- [ ] Phase 9: Genesis Dashboard UI (World, NPCs, Factions, Storylines, Simulation Controls, Mysteries, Continuity).
+- [ ] Phase 10: Comprehensive test suite (all 15 required scenarios) and build/live verification.
