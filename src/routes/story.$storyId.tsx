@@ -30,6 +30,7 @@ import { useCinematicVisuals } from "@/hooks/use-cinematic-visuals";
 import { mergeStoryPlan, type PlanPatch, type StoryPlan } from "@/lib/story-planner";
 import { prepareStoryPlan } from "@/lib/story-planner.functions";
 import { StoryPlanView } from "@/components/story-plan";
+import { GenesisDashboard } from "@/components/genesis-dashboard";
 
 export const Route = createFileRoute("/story/$storyId")({
   head: () => ({
@@ -829,7 +830,7 @@ function InstructionsMenu({ story, onClose, onChange }: { story: Story; onClose:
 }
 
 function StoryPanel({ story, onClose, onChange, onZoom, planning, planError, onPlan }: { story: Story; onClose: () => void; onChange: (s: Story) => void; onZoom: (u: string) => void; planning: boolean; planError: string; onPlan: () => void }) {
-  const [tab, setTab] = useState<"status" | "cast" | "world" | "lore" | "memory" | "chapters" | "canon" | "visuals" | "plan">("status");
+  const [tab, setTab] = useState<"status" | "cast" | "world" | "lore" | "memory" | "chapters" | "canon" | "visuals" | "plan" | "genesis">("status");
   const h = story.hud;
   const cast = story.cast ?? [];
   const setMember = (id: string, patch: Partial<CastMember>) =>
@@ -843,7 +844,7 @@ function StoryPanel({ story, onClose, onChange, onZoom, planning, planError, onP
           <button onClick={onClose} aria-label="Close"><X className="h-5 w-5" /></button>
         </div>
         <div className="mb-4 flex gap-2 overflow-x-auto">
-          {(["status", "cast", "world", "lore", "memory", "chapters", "canon", "visuals", "plan"] as const).map((t) => (
+          {(["status", "cast", "world", "lore", "memory", "chapters", "canon", "visuals", "plan", "genesis"] as const).map((t) => (
             <button key={t} onClick={() => setTab(t)} className={`rounded-full px-4 py-1.5 text-sm capitalize ${tab === t ? "bg-primary text-primary-foreground" : "bg-secondary"}`}>{t}</button>
           ))}
         </div>
@@ -941,6 +942,7 @@ function StoryPanel({ story, onClose, onChange, onZoom, planning, planError, onP
         )}
         {tab === "visuals" && <VisualPreferences story={story} onChange={onChange} />}
         {tab === "plan" && <StoryPlanView story={story} preparing={planning} error={planError} onRetry={onPlan} />}
+        {tab === "genesis" && <GenesisDashboard story={story} onChange={onChange} />}
         {tab === "world" && <WorldTab story={story} />}
         {tab === "lore" && <LoreTab story={story} />}
         {tab === "canon" && <p className="whitespace-pre-wrap text-sm text-muted-foreground">{story.canon}</p>}

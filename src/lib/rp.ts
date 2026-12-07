@@ -6,6 +6,7 @@ import type { ReplyVisual, VisualSettings } from "./context-visuals";
 import type { ParallelWorldState } from "./parallel-world";
 import type { FamiliarityEntry } from "./familiarity";
 import type { StoryPlan } from "./story-planner";
+import type { GenesisState } from "./genesis/types";
 export type Msg = {
   id: string;
   role: "user" | "gm";
@@ -69,6 +70,7 @@ export type Story = {
   familiarity?: FamiliarityEntry[]; // Permanent witness & familiarity ledger: what was shown and who already saw it
   customInstructions?: string[]; // Player-added instructions remembered by the GM every turn
   storyPlan?: StoryPlan; // Conditional novel roadmap; private GM intentions, never established story facts
+  genesis?: GenesisState; // Genesis Engine living-world simulation state
   setup?: StorySetup; // everything the player chose before the story began
   seeds?: LoreSeed[]; // Chekhov's vault: planted details + their hidden truths
   // set when this story is a branch: which story/message it split from

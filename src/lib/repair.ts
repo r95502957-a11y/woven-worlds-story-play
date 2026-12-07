@@ -4,6 +4,7 @@ import { repairVisuals } from "./context-visuals";
 import { repairParallelWorld } from "./parallel-world";
 import { repairFamiliarity } from "./familiarity";
 import { repairStoryPlan } from "./story-planner";
+import { repairGenesisState } from "./genesis/continuity";
 
 const HUD = { location: "—", time: "—", chapter: "Chapter 1", condition: "—", nearby: [] as string[], threads: [] as string[] };
 const str = (v: unknown, d = "") => (typeof v === "string" ? v : d);
@@ -72,6 +73,11 @@ export function repairStory(raw: unknown): Story | null {
     const plan = repairStoryPlan(s["storyPlan"]);
     if (plan) story.storyPlan = plan;
     else delete story.storyPlan;
+  }
+  if (s["genesis"] !== undefined) {
+    const gen = repairGenesisState(s["genesis"]);
+    if (gen) story.genesis = gen;
+    else delete story.genesis;
   }
   return story;
 }

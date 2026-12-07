@@ -5,6 +5,7 @@ import type { ParallelWorldState } from "./parallel-world";
 import type { FamiliarityEntry } from "./familiarity";
 import type { StoryPlan } from "./story-planner";
 import { restoreStoryPlan } from "./story-planner";
+import type { GenesisState } from "./genesis/types";
 
 /** Everything the story "knows" right after one Game Master reply was absorbed into memory. */
 export type Snap = {
@@ -18,6 +19,7 @@ export type Snap = {
   parallelWorld?: ParallelWorldState | undefined;
   familiarity?: FamiliarityEntry[] | undefined;
   storyPlan?: StoryPlan | undefined;
+  genesis?: GenesisState | undefined;
 };
 
 /** Only the newest replies keep a full snapshot, so device storage doesn't fill up. */
@@ -35,6 +37,7 @@ export function snapOf(s: Story): Snap {
     parallelWorld: s.parallelWorld,
     familiarity: s.familiarity,
     storyPlan: s.storyPlan,
+    genesis: s.genesis,
   };
 }
 
@@ -82,6 +85,7 @@ export function rewindTo(s: Story, keep: number): Story {
       seeds: snap.seeds ?? [],
       ...(snap.parallelWorld ? { parallelWorld: snap.parallelWorld } : {}),
       ...(snap.familiarity ? { familiarity: snap.familiarity } : {}),
+      ...(snap.genesis ? { genesis: snap.genesis } : {}),
     }, snap.storyPlan);
   }
   // No snapshot (very old reply): drop what clearly happened later, keep the rest.

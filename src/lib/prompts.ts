@@ -4,6 +4,7 @@ import { auditForGm, vaultForGm } from "./lore";
 import { parallelWorldForGm } from "./parallel-world";
 import { familiarityForGm } from "./familiarity";
 import { storyPlanForGm } from "./story-planner";
+import { genesisForGm } from "./genesis/director";
 
 /** What the Game Master receives for one message; OOC player messages are wrapped in (( )). */
 export function gmText(m: { role: "user" | "gm"; text: string; ooc?: boolean }) {
@@ -154,7 +155,7 @@ ${parallelBlock}
 
 ${familiarityBlock}
 
-${storyPlanForGm(s.storyPlan, s.chapters.length)}${customBlock}`;
+${storyPlanForGm(s.storyPlan, s.chapters.length)}${s.genesis?.initialized ? "\n\n" + genesisForGm(s.genesis) : ""}${customBlock}`;
 }
 
 export const CONTENT_RULES = `CONTENT — UNRESTRICTED MATURE FICTION
